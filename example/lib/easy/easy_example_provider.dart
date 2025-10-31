@@ -19,7 +19,7 @@ class EasyExampleNotifier extends PagedNotifier<int, Post> {
                 (index) => Post(
                     id: index,
                     title: "My ${index + ((limit * page) - limit)} work",
-                    image: "https://via.placeholder.com/150/92c952"));
+                    image: "https://placehold.co/150.png"));
           }),
           nextPageKeyBuilder: NextPageKeyBuilderDefault.mysqlPagination,
         );

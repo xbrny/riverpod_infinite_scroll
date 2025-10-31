@@ -65,7 +65,7 @@ class CustomExampleNotifier extends StateNotifier<CustomExampleState>
             (index) => User(
                 id: "${page}_$index",
                 name: "John",
-                profilePicture: "https://via.placeholder.com/150/92c952"));
+                profilePicture: "https://placehold.co/150.png"));
       });
       // we then update state accordingly
       state = state.copyWith(
