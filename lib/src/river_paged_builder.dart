@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:riverpod_infinite_scroll/src/paged_notifier_mixin.dart';
 import 'package:riverpod_infinite_scroll/src/paged_state.dart';
@@ -13,7 +14,7 @@ typedef InfiniteScrollProvider<PageKeyType, ItemType> = StateNotifierProvider<
         PagedState<PageKeyType, ItemType>>,
     PagedState<PageKeyType, ItemType>>;
 typedef InfiniteScrollAutoDisposeProvider<PageKeyType, ItemType>
-    = AutoDisposeStateNotifierProvider<
+    = StateNotifierProvider<
         PagedNotifierMixin<PageKeyType, ItemType,
             PagedState<PageKeyType, ItemType>>,
         PagedState<PageKeyType, ItemType>>;
@@ -71,10 +72,9 @@ class RiverPagedBuilder<PageKeyType, ItemType> extends ConsumerStatefulWidget {
       this.newPageProgressIndicatorBuilder,
       this.noMoreItemsIndicatorBuilder,
       this.invisibleItemsThreshold,
-      Key? key})
+      super.key})
       : _provider = provider,
-        _autoDisposeProvider = null,
-        super(key: key);
+        _autoDisposeProvider = null;
 
   const RiverPagedBuilder.autoDispose(
       {required InfiniteScrollAutoDisposeProvider<PageKeyType, ItemType>
@@ -92,10 +92,9 @@ class RiverPagedBuilder<PageKeyType, ItemType> extends ConsumerStatefulWidget {
       this.newPageProgressIndicatorBuilder,
       this.noMoreItemsIndicatorBuilder,
       this.invisibleItemsThreshold,
-      Key? key})
+      super.key})
       : _provider = null,
-        _autoDisposeProvider = provider,
-        super(key: key);
+        _autoDisposeProvider = provider;
 
   @override
   ConsumerState<RiverPagedBuilder<PageKeyType, ItemType>> createState() =>
@@ -106,7 +105,8 @@ class _RiverPagedBuilderState<PageKeyType, ItemType>
     extends ConsumerState<RiverPagedBuilder<PageKeyType, ItemType>> {
   late final PagingController<PageKeyType, ItemType> _pagingController;
 
-  get _provider => widget._provider ?? widget._autoDisposeProvider!;
+  InfiniteScrollAutoDisposeProvider<PageKeyType, ItemType> get _provider =>
+      widget._provider ?? widget._autoDisposeProvider!;
 
   @override
   void initState() {

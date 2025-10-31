@@ -1,4 +1,4 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:riverpod_infinite_scroll/riverpod_infinite_scroll.dart';
 
@@ -26,16 +26,11 @@ class CustomTestState extends PagedState<int, TestItem> {
   const CustomTestState({
     this.isFiltered = false,
     this.filterValue = '',
-    List<TestItem>? records,
-    dynamic error,
-    int? nextPageKey,
-    List<int> previousPageKeys = const [],
-  }) : super(
-          records: records,
-          error: error,
-          nextPageKey: nextPageKey,
-          previousPageKeys: previousPageKeys,
-        );
+    super.records,
+    super.error,
+    super.nextPageKey,
+    super.previousPageKeys = const [],
+  });
 
   @override
   CustomTestState copyWith({

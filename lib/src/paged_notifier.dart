@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:riverpod_infinite_scroll/src/paged_notifier_mixin.dart';
 import 'package:riverpod_infinite_scroll/src/paged_state.dart';
 
@@ -60,7 +60,9 @@ class PagedNotifier<PageKeyType, ItemType>
                 ? errorBuilder!(e)
                 : 'An error occurred. Please try again.');
         debugPrint(e.toString());
-        if (printStackTrace) { debugPrint(stacktrace.toString()); }
+        if (printStackTrace) {
+          debugPrint(stacktrace.toString());
+        }
       }
     }
     return null;
