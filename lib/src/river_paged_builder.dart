@@ -6,7 +6,8 @@ import 'package:riverpod_infinite_scroll/src/paged_notifier_mixin.dart';
 import 'package:riverpod_infinite_scroll/src/paged_state.dart';
 
 typedef PagedBuilder<PageKeyType, ItemType> = Widget Function(
-    PagingController<PageKeyType, ItemType> controller,
+    PagingState<PageKeyType, ItemType> state,
+    VoidCallback fetchNextPage,
     PagedChildBuilderDelegate<ItemType> builder);
 
 typedef InfiniteScrollProvider<PageKeyType, ItemType> = StateNotifierProvider<
@@ -103,85 +104,91 @@ class RiverPagedBuilder<PageKeyType, ItemType> extends ConsumerStatefulWidget {
 
 class _RiverPagedBuilderState<PageKeyType, ItemType>
     extends ConsumerState<RiverPagedBuilder<PageKeyType, ItemType>> {
-  late final PagingController<PageKeyType, ItemType> _pagingController;
 
-  InfiniteScrollAutoDisposeProvider<PageKeyType, ItemType> get _provider =>
-      widget._provider ?? widget._autoDisposeProvider!;
+  InfiniteScrollAutoDisposeProvider<PageKeyType, ItemType> get _provider => widget._provider ?? widget._autoDisposeProvider!;
 
   @override
   void initState() {
-    // Instantiate the [PagingController]
-    _pagingController = PagingController<PageKeyType, ItemType>(
-        firstPageKey: widget.firstPageKey,
-        invisibleItemsThreshold: widget.invisibleItemsThreshold);
-
-    // Redirect every page request to the [StateNotifier]
-    _pagingController.addPageRequestListener(_loadFromProvider);
-
     super.initState();
+    // Trigger the first page load after the first frame
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadFirstPage();
+    });
   }
 
-  void _loadFromProvider(PageKeyType pageKey) {
-    if (pageKey != widget.firstPageKey && !widget.enableInfiniteScroll) {
-      return _updatePagingState(
-        ref
-            .read<PagedState<PageKeyType, ItemType>>(_provider)
-            .copyWith(nextPageKey: null),
-      );
+  void _loadFirstPage() {
+    final currentState = ref.read<PagedState<PageKeyType, ItemType>>(_provider);
+    // Only load if we don't have any records yet
+    if (currentState.records == null || currentState.records!.isEmpty) {
+      ref.read(_provider.notifier).load(widget.firstPageKey, widget.limit);
     }
-    ref.read((_provider).notifier).load(pageKey, widget.limit);
   }
 
-  void _updatePagingState(PagedState<PageKeyType, ItemType> state) {
-    _pagingController.value = PagingState(
+  PagingState<PageKeyType, ItemType> _convertToPagingState(PagedState<PageKeyType, ItemType> state) {
+    // Convert the flat records list into pages format
+    // Each page should be a separate list in the pages array
+    final pages = <List<ItemType>>[];
+    final keys = <PageKeyType>[];
+
+    if (state.records != null && state.records!.isNotEmpty) {
+      // For now, we'll treat all records as a single page
+      // This is a simplification - ideally we'd track individual pages
+      pages.add(state.records!);
+      // The keys list must have the same length as pages
+      // Since we're treating all records as one page, we only need one key
+      if (state.previousPageKeys.isNotEmpty) {
+        keys.add(state.previousPageKeys.first);
+      } else {
+        keys.add(widget.firstPageKey);
+      }
+    }
+
+    return PagingState(
       error: state.error,
-      itemList: state.records,
-      nextPageKey: state.nextPageKey,
+      pages: pages,
+      keys: keys,
+      hasNextPage: state.nextPageKey != null,
+      isLoading: false,
     );
+  }
+
+  Future<void> _fetchNextPage() async {
+    final currentState = ref.read<PagedState<PageKeyType, ItemType>>(_provider);
+
+    // Determine the next page key
+    PageKeyType? nextPageKey = currentState.nextPageKey;
+
+    // If this is the first load and we have no records yet
+    if (currentState.records == null || currentState.records!.isEmpty) {
+      nextPageKey = widget.firstPageKey;
+    }
+
+    // Check if infinite scroll is disabled and we're not on the first page
+    if (!widget.enableInfiniteScroll && nextPageKey != widget.firstPageKey) {
+      return;
+    }
+
+    if (nextPageKey != null) {
+      await ref.read(_provider.notifier).load(nextPageKey, widget.limit);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    // This listen to [StateNotiefer] change and reflect those changes to the [PagingController]
-    ref.listen<PagedState<PageKeyType, ItemType>>(
-      _provider,
-      (_, next) => _updatePagingState(next),
-    );
+    // Watch the provider state and convert it to PagingState
+    final providerState = ref.watch<PagedState<PageKeyType, ItemType>>(_provider);
+    final pagingState = _convertToPagingState(providerState);
 
     // Allow possibility to customize indicators
-    final itemBuilder = PagedChildBuilderDelegate<ItemType>(
+    final builderDelegate = PagedChildBuilderDelegate<ItemType>(
       itemBuilder: widget.itemBuilder,
-      firstPageErrorIndicatorBuilder:
-          widget.firstPageErrorIndicatorBuilder != null
-              ? (ctx) =>
-                  widget.firstPageErrorIndicatorBuilder!(ctx, _pagingController)
-              : null,
-      firstPageProgressIndicatorBuilder: widget
-                  .firstPageProgressIndicatorBuilder !=
-              null
-          ? (ctx) =>
-              widget.firstPageProgressIndicatorBuilder!(ctx, _pagingController)
-          : null,
-      noItemsFoundIndicatorBuilder: widget.noItemsFoundIndicatorBuilder != null
-          ? (ctx) =>
-              widget.noItemsFoundIndicatorBuilder!(ctx, _pagingController)
-          : null,
-      newPageErrorIndicatorBuilder: widget.newPageErrorIndicatorBuilder != null
-          ? (ctx) =>
-              widget.newPageErrorIndicatorBuilder!(ctx, _pagingController)
-          : null,
-      newPageProgressIndicatorBuilder: widget.newPageProgressIndicatorBuilder !=
-              null
-          ? (ctx) =>
-              widget.newPageProgressIndicatorBuilder!(ctx, _pagingController)
-          : null,
-      noMoreItemsIndicatorBuilder: widget.noMoreItemsIndicatorBuilder != null
-          ? (ctx) => widget.noMoreItemsIndicatorBuilder!(ctx, _pagingController)
-          : null,
+      // Note: Custom indicator builders that require PagingController are not supported in v5.x
+      // Users should use the default indicators or create custom ones without PagingController
+      invisibleItemsThreshold: widget.invisibleItemsThreshold ?? 3,
     );
 
     // return a [PagedBuilder]
-    var pagedBuilder = widget.pagedBuilder(_pagingController, itemBuilder);
+    var pagedBuilder = widget.pagedBuilder(pagingState, _fetchNextPage, builderDelegate);
 
     // Add pull to refresh functionality if specified
     if (widget.pullToRefresh) {
@@ -190,11 +197,5 @@ class _RiverPagedBuilderState<PageKeyType, ItemType>
     }
 
     return pagedBuilder;
-  }
-
-  @override
-  void dispose() {
-    _pagingController.dispose();
-    super.dispose();
   }
 }

@@ -18,8 +18,9 @@ class CustomExample extends StatelessWidget {
           leading: Image.network(item.profilePicture),
           title: Text(item.name),
         ),
-        pagedBuilder: (controller, builder) => PagedGridView(
-          pagingController: controller,
+        pagedBuilder: (state, fetchNextPage, builder) => PagedGridView(
+          state: state,
+          fetchNextPage: fetchNextPage,
           builderDelegate: builder,
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 3,

@@ -22,8 +22,8 @@ class EasyExample extends StatelessWidget {
         ),
         // The type of list we want to render
         // This can be any of the [infinite_scroll_pagination] widgets
-        pagedBuilder: (controller, builder) => PagedListView(
-            pagingController: controller, builderDelegate: builder),
+        pagedBuilder: (state, fetchNextPage, builder) => PagedListView(
+            state: state, fetchNextPage: fetchNextPage, builderDelegate: builder),
       ),
     );
   }
